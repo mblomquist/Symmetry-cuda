@@ -146,7 +146,12 @@ end
 
 function sector_fusion(a::P, b::P) where {P<:ProductSector}
     lists = map(sector_fusion, a.sectors, b.sectors)
-    out = P[P(t) for t in Iterators.product(lists...)]
+    out = Vector{P}(undef, prod(length, lists))
+    idx = 0
+    for t in Iterators.product(lists...)
+        idx += 1
+        @inbounds out[idx] = P(t)
+    end
     return sort!(out)
 end
 

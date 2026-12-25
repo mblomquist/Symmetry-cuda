@@ -1,0 +1,5 @@
+[deps]
+DMRGSU2GPU = "c4b1e830-9f42-4d7a-8c15-6e2a9b4d1f02"
+MPI = "da04e1cc-30fd-572f-bb4f-1f8673147195"
+PoCSU2GPU = "a7f3c912-4b8e-4e1a-9d62-1f0c8b5e3a41"
+SymmetriesGPU = "f2a9c418-7d3e-4b21-a890-3c5e1b6d9f14"

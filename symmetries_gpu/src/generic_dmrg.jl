@@ -529,13 +529,17 @@ Advance the left environment one site to the right under the canonical 8-wire co
 - `W`: `cod=[V_s, V_wR]`,     `dom=[V_wL, V_s]`
 Returns `L_next` with `cod=[V_R_bra, V_wR]`, `dom=[V_R_ket]`.
 """
+@inline _use_planar_dmrg_contraction(::Type{S}) where {S<:AbstractSector} =
+    (braiding_style(S) isa Anyonic) ||
+    (braiding_style(S) isa Fermionic && !(fusion_style(S) isa GenericFusion))
+
 function sym_update_left_env(
     L::SymTensor{S, T},
     A::SymTensor{S, T},
     W::SymTensor{S, T};
     backend::AbstractSU2Backend=CPUBackend()
 ) where {S<:AbstractSector, T<:Number}
-    if braiding_style(S) isa Anyonic
+    if _use_planar_dmrg_contraction(S)
         return _planar_update_left_env(L, A, W)
     end
     T1 = sym_contract_general(L, A, [3], [1]; backend=backend)
@@ -561,7 +565,7 @@ function sym_update_right_env(
     W::SymTensor{S, T};
     backend::AbstractSU2Backend=CPUBackend()
 ) where {S<:AbstractSector, T<:Number}
-    if braiding_style(S) isa Anyonic
+    if _use_planar_dmrg_contraction(S)
         return _planar_update_right_env(R, B, W)
     end
     T1, _ = sym_contract_canonical(B, R; backend=backend)
@@ -584,7 +588,7 @@ function sym_apply_heff(
     backend::AbstractSU2Backend=CPUBackend(),
     contract_fn=nothing
 ) where {S<:AbstractSector, T<:Number}
-    if braiding_style(S) isa Anyonic
+    if _use_planar_dmrg_contraction(S)
         return _planar_apply_heff(H, theta)
     end
     cfn = contract_fn !== nothing ? contract_fn :
@@ -618,7 +622,7 @@ function sym_mps_expectation(
         L_env = sym_update_left_env(L_env, mps.sites[i], mpo.W[i]; backend=backend)
     end
     R_env = sym_right_boundary_env(T, mps.sites[L].domain[1], mpo.W[L].codomain[2])
-    num = if braiding_style(S) isa Anyonic
+    num = if _use_planar_dmrg_contraction(S)
         _planar_contract_LR(L_env, R_env)
     else
         num_t = sym_contract_general(L_env, R_env, [1, 2, 3], [3, 2, 1]; backend=backend)
@@ -659,7 +663,7 @@ function sym_lanczos_ground_state(
     n0 > 0.0 || throw(ArgumentError("Initial Krylov vector v0 must have non-zero norm"))
 
     q1 = sym_copy(v0)
-    sym_scale!(one(T) / convert(T, n0), q1)
+    sym_scale!(q1, one(T) / convert(T, n0))
 
     Q = SymTensor{S, T}[q1]
     alphas = Float64[]
@@ -718,7 +722,7 @@ function sym_lanczos_ground_state(
 
         if k < krylov_dim
             push!(betas, β)
-            sym_scale!(one(T) / convert(T, β), w)
+            sym_scale!(w, one(T) / convert(T, β))
             push!(Q, w)
         end
     end
@@ -733,7 +737,7 @@ function sym_lanczos_ground_state(
     end
     nrm_psi = Float64(sym_norm(psi))
     if nrm_psi > 0.0
-        sym_scale!(one(T) / convert(T, nrm_psi), psi)
+        sym_scale!(psi, one(T) / convert(T, nrm_psi))
     end
 
     return (energy, psi, n_iter, residual)
@@ -951,7 +955,7 @@ function sym_random_mps(
 
     nrm = Float64(sym_norm(mps.sites[1]))
     nrm > 0.0 || throw(ErrorException("Generated random SymMPS{$S, $T} has zero norm"))
-    sym_scale!(one(T) / convert(T, nrm), mps.sites[1])
+    sym_scale!(mps.sites[1], one(T) / convert(T, nrm))
     return mps
 end
 
@@ -1514,7 +1518,7 @@ function sym_dmrg_two_site_step!(
     theta0 = sym_permute_and_bend(theta_mat0, [1, 2, 4], [3])
     nrm0 = Float64(sym_norm(theta0))
     if nrm0 > 0.0
-        sym_scale!(one(T) / convert(T, nrm0), theta0)
+        sym_scale!(theta0, one(T) / convert(T, nrm0))
     end
 
     # 2. Local 2-site Lanczos ground-state eigensolve
@@ -1539,7 +1543,7 @@ function sym_dmrg_two_site_step!(
     total_sq = s_norm_sq + Float64(svd_res.discarded_weight)
     trunc_err = total_sq > 0.0 ? Float64(svd_res.discarded_weight) / total_sq : 0.0
     if s_norm_sq > 0.0
-        sym_scale!(one(T) / convert(T, sqrt(s_norm_sq)), S_tens)
+        sym_scale!(S_tens, one(T) / convert(T, sqrt(s_norm_sq)))
     end
 
     # 4. Reconstruct canonical A1_new, A2_new with zero-swap unbend
@@ -1575,7 +1579,7 @@ function sym_dmrg_serial!(
     sym_orthogonalize!(mps, 1; backend=backend)
     nrm_init = Float64(sym_norm(mps.sites[1]))
     if nrm_init > 0.0
-        sym_scale!(one(T) / convert(T, nrm_init), mps.sites[1])
+        sym_scale!(mps.sites[1], one(T) / convert(T, nrm_init))
     end
 
     L_envs = Vector{Union{Nothing, SymTensor{S, T}}}(nothing, L)
@@ -1719,7 +1723,7 @@ function sym_init_realspace_partition(
     sym_orthogonalize!(work, 1; backend=backend)
     nrm_init = Float64(sym_norm(work.sites[1]))
     if nrm_init > 0.0
-        sym_scale!(one(T) / convert(T, nrm_init), work.sites[1])
+        sym_scale!(work.sites[1], one(T) / convert(T, nrm_init))
     end
 
     R_glob = Vector{SymTensor{S, T}}(undef, L)
@@ -1924,7 +1928,7 @@ function _sym_rsp_boundary_exchange!(
         theta0 = sym_permute_and_bend(theta_mat0, [1, 2, 4], [3])
         nrm0 = Float64(sym_norm(theta0))
         if nrm0 > 0.0
-            sym_scale!(one(T) / convert(T, nrm0), theta0)
+            sym_scale!(theta0, one(T) / convert(T, nrm0))
         end
 
         H_bnd = SymHeff2Site{S, T}(L_env, W_L, W_R, R_env)
@@ -1948,7 +1952,7 @@ function _sym_rsp_boundary_exchange!(
         total_sq = s_norm_sq + Float64(svd_res.discarded_weight)
         trunc_err = total_sq > 0.0 ? Float64(svd_res.discarded_weight) / total_sq : 0.0
         if s_norm_sq > 0.0
-            sym_scale!(one(T) / convert(T, sqrt(s_norm_sq)), S_new)
+            sym_scale!(S_new, one(T) / convert(T, sqrt(s_norm_sq)))
         end
 
         V_new = sym_invert_singular_values(S_new; v_reg=cfg.v_reg)
@@ -2159,7 +2163,7 @@ function sym_gather_mps(
         sym_orthogonalize!(global_mps, 1; backend=CPUBackend())
         nrm = Float64(sym_norm(global_mps.sites[1]))
         if nrm > 0.0
-            sym_scale!(one(T) / convert(T, nrm), global_mps.sites[1])
+            sym_scale!(global_mps.sites[1], one(T) / convert(T, nrm))
         end
         return global_mps
     else
