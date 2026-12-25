@@ -1,0 +1,21 @@
+name = "PoCSU2GPU"
+uuid = "a7f3c912-4b8e-4e1a-9d62-1f0c8b5e3a41"
+authors = ["Symmetry-cuda PoC Contributors"]
+version = "0.1.0"
+
+[deps]
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+
+[weakdeps]
+CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
+cuTENSOR = "011b41b2-24ef-40a8-b3eb-fa098493e9e1"
+
+[extensions]
+PoCSU2GPUCUDAExt = ["CUDA", "cuTENSOR"]
+
+[compat]
+julia = "1.11"
+CUDA = "6.6"
+cuTENSOR = "6.6"
